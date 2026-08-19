@@ -7,6 +7,9 @@
             ],
             "defines": [],
             "compilerPath": "/usr/bin/gcc",
+            "compilerArgs": [
+                "-fopenmp"
+            ],
             "cStandard": "c17",
             "cppStandard": "c++17",
             "intelliSenseMode": "linux-clang-x64"

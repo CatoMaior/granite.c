@@ -1,12 +1,10 @@
 #include "console_utils.h"
 #include "forward.h"
-#include "math_utils.h"
 #include "model.h"
 #include "model_init.h"
 #include "timing.h"
 #include "tokenizer.h"
 #include "utils.h"
-#include "weights_loader.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

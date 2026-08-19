@@ -9,7 +9,7 @@
 #pragma once
 
 #include "dtype.h"
-#include "model.h"
+#include <stddef.h>
 
 typedef enum {
     WEIGHTS_TYPE_BF16,

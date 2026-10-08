@@ -10,6 +10,11 @@
 #pragma once
 #include <stddef.h>
 
+typedef struct TrieNode {
+    int token_id;
+    struct TrieNode *children[256];
+} TrieNode;
+
 /**
  * @brief Minimal tokenizer mapping token ids to UTF-8 strings.
  *
@@ -19,6 +24,7 @@
 typedef struct {
     char **id_to_token; /**< array of NUL-terminated UTF-8 token strings */
     int vocab_size;     /**< number of tokens in `id_to_token` */
+    TrieNode *trie_root;
 } Tokenizer;
 
 /**
@@ -64,3 +70,33 @@ void detokenize(
     size_t n_ids,
     char *out,
     size_t out_size);
+
+/**
+ * @brief Encode a text string into token IDs using greedy longest-prefix matching.
+ *
+ * Spaces are automatically converted to 'Ġ' and newlines to 'Ċ'.
+ * 
+ * @param tok Tokenizer
+ * @param text The input text to encode
+ * @param tokens Output array for token IDs
+ * @param n_tokens Pointer to integer tracking current token count (will be incremented)
+ * @param max_tokens Maximum capacity of the tokens array
+ */
+void tokenize(const Tokenizer *tok, const char *text, int *tokens, int *n_tokens, int max_tokens);
+
+/**
+ * @brief Append a chat message formatted with special tokens.
+ *
+ * Appends: <|start_of_role|> role <|end_of_role|> content <|end_of_text|>\n
+ * If is_generation_trigger is true, omits content and ending tokens.
+ *
+ * @param tok Tokenizer
+ * @param role_name E.g., "system", "user", "assistant"
+ * @param content The text content of the message
+ * @param tokens Output array for token IDs
+ * @param n_tokens Pointer to integer tracking current token count (will be incremented)
+ * @param max_tokens Maximum capacity of the tokens array
+ * @param is_generation_trigger If 1, only outputs role header to trigger assistant generation
+ */
+void append_chat_message(const Tokenizer *tok, const char *role_name, const char *content, int *tokens, int *n_tokens, int max_tokens, int is_generation_trigger);
+

@@ -62,23 +62,60 @@ int tokenizer_load_vocab(Tokenizer *tok, const char *vocab_path) {
     tok->id_to_token = calloc(lines, sizeof(char *));
     CHECK_PTR(tok->id_to_token, "calloc id_to_token");
 
+    tok->trie_root = calloc(1, sizeof(TrieNode));
+    CHECK_PTR(tok->trie_root, "calloc trie_root");
+    tok->trie_root->token_id = -1;
+
     for (int i = 0; i < lines; ++i) {
         char *line = read_line_strip(f);
         CHECK_PTR(line, "read_line_strip vocab");
         tok->id_to_token[i] = line;
+
+        // Add to Trie
+        TrieNode *node = tok->trie_root;
+        for (int j = 0; line[j] != '\0'; j++) {
+            unsigned char c = (unsigned char)line[j];
+            if (!node->children[c]) {
+                node->children[c] = calloc(1, sizeof(TrieNode));
+                node->children[c]->token_id = -1;
+            }
+            node = node->children[c];
+        }
+        // It's possible multiple tokens have the same string in weird vocabs,
+        // but we'll overwrite and keep the last (or we could keep first)
+        // Granite BPE usually keeps the first if duplicate, but wait, vocab shouldn't have dupes.
+        if (node->token_id == -1) {
+            node->token_id = i;
+        }
     }
 
     fclose(f);
     return 0;
 }
 
-void tokenizer_free(Tokenizer *tok) {
-    if (!tok || !tok->id_to_token) return;
-    for (int i = 0; i < tok->vocab_size; ++i) {
-        free(tok->id_to_token[i]);
+static void free_trie(TrieNode *node) {
+    if (!node) return;
+    for (int i = 0; i < 256; i++) {
+        if (node->children[i]) {
+            free_trie(node->children[i]);
+        }
     }
-    free(tok->id_to_token);
-    tok->id_to_token = NULL;
+    free(node);
+}
+
+void tokenizer_free(Tokenizer *tok) {
+    if (!tok) return;
+    if (tok->id_to_token) {
+        for (int i = 0; i < tok->vocab_size; ++i) {
+            free(tok->id_to_token[i]);
+        }
+        free(tok->id_to_token);
+        tok->id_to_token = NULL;
+    }
+    if (tok->trie_root) {
+        free_trie(tok->trie_root);
+        tok->trie_root = NULL;
+    }
     tok->vocab_size = 0;
 }
 
@@ -225,4 +262,72 @@ void detokenize(
 
     if (pos >= out_size) pos = out_size - 1;
     out[pos] = '\0';
+}
+
+void tokenize(const Tokenizer *tok, const char *text, int *tokens, int *n_tokens, int max_tokens) {
+    if (!text || !tok || !tok->trie_root) return;
+
+    // Convert spaces to Ġ (C4 A0) and newlines to Ċ (C4 8A) in a temporary buffer
+    size_t len = strlen(text);
+    char *buf = malloc(len * 2 + 1); // Max possible size if every char is replaced by 2 bytes
+    if (!buf) return;
+    
+    size_t buf_len = 0;
+    for (size_t i = 0; i < len; i++) {
+        if (text[i] == ' ') {
+            buf[buf_len++] = (char)0xC4;
+            buf[buf_len++] = (char)0xA0;
+        } else if (text[i] == '\n') {
+            buf[buf_len++] = (char)0xC4;
+            buf[buf_len++] = (char)0x8A;
+        } else {
+            buf[buf_len++] = text[i];
+        }
+    }
+    buf[buf_len] = '\0';
+
+    // Greedy matching
+    size_t i = 0;
+    while (i < buf_len && *n_tokens < max_tokens) {
+        TrieNode *node = tok->trie_root;
+        int match_id = -1;
+        size_t match_len = 0;
+        
+        for (size_t j = i; j < buf_len; j++) {
+            unsigned char c = (unsigned char)buf[j];
+            node = node->children[c];
+            if (!node) break;
+            if (node->token_id != -1) {
+                match_id = node->token_id;
+                match_len = j - i + 1;
+            }
+        }
+        
+        if (match_id != -1) {
+            tokens[(*n_tokens)++] = match_id;
+            i += match_len;
+        } else {
+            // unknown byte fallback, just skip
+            i++;
+        }
+    }
+    
+    free(buf);
+}
+
+void append_chat_message(const Tokenizer *tok, const char *role_name, const char *content, int *tokens, int *n_tokens, int max_tokens, int is_generation_trigger) {
+    int start_role_id = 100264; // <|start_of_role|>
+    int end_role_id   = 100265; // <|end_of_role|>
+    int eot_id        = 100257; // <|end_of_text|>
+    int newline_id    = 198;    // \n (or Ċ)
+
+    if (*n_tokens < max_tokens) tokens[(*n_tokens)++] = start_role_id;
+    tokenize(tok, role_name, tokens, n_tokens, max_tokens);
+    if (*n_tokens < max_tokens) tokens[(*n_tokens)++] = end_role_id;
+    
+    if (!is_generation_trigger) {
+        tokenize(tok, content, tokens, n_tokens, max_tokens);
+        if (*n_tokens < max_tokens) tokens[(*n_tokens)++] = eot_id;
+        if (*n_tokens < max_tokens) tokens[(*n_tokens)++] = newline_id;
+    }
 }

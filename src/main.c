@@ -156,15 +156,23 @@ int main(void) {
         int *prefill_pos = malloc(input_length * sizeof(int));
         for (int i = 0; i < input_length; ++i) {
             prefill_pos[i] = i;
-            // Print the prompt tokens (0 throughput for prefill display)
-            fprintf(stderr, "%12d | %8d |      0x%05x | %15.2f | %14.2f\n",
-                    i, tokens[i], tokens[i], 0.0f, 0.0f);
         }
         
         float *prefill_logits = malloc(input_length * TOP_K * sizeof(float));
         int *prefill_indices = malloc(input_length * TOP_K * sizeof(int));
 
+        struct timespec prefill_start, prefill_end;
+        clock_gettime(CLOCK_MONOTONIC, &prefill_start);
+
         forward_sequence(m, cache, tokens, prefill_pos, input_length, 1, NULL, TOP_K, prefill_logits, prefill_indices);
+
+        clock_gettime(CLOCK_MONOTONIC, &prefill_end);
+        double elapsed = (prefill_end.tv_sec - prefill_start.tv_sec) + 
+                         (prefill_end.tv_nsec - prefill_start.tv_nsec) / 1e9;
+        double prefill_tps = input_length / elapsed;
+        char prefill_str[32];
+        snprintf(prefill_str, sizeof(prefill_str), "PREFILL(%d)", input_length);
+        fprintf(stderr, "%12s | %8s | %12s | %15.2f | %14s\n", prefill_str, "-", "-", prefill_tps, "-");
 
         // The model output for the last prompt token is our first generated token
         // Since we only do greedy decoding right now, we take the top-1 (index 0) of the last token
@@ -190,7 +198,7 @@ int main(void) {
         timing_record_token(&timing, generated_tokens, &overall_tps, &window_tps);
 
         fprintf(stderr, "%12d | %8d |      0x%05x | %15.2f | %14.2f\n",
-                pos, token_id, token_id, overall_tps, window_tps);
+                generated_tokens, token_id, token_id, overall_tps, window_tps);
 
         // Check for end of text token (100257) and exit loop
         if (token_id == 100257) break;

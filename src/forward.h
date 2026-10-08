@@ -9,63 +9,57 @@
 #pragma once
 #include "model.h"
 
-/**
- * @brief Perform a forward pass for a single token
- *
- * This function takes a token ID and runs it through the entire model
- * to produce output logits for all vocabulary tokens. It processes the token
- * through all layers using cached key-value pairs for efficient autoregressive generation.
- *
- * Steps:
- * 1. Embedding lookup
- * 2. Forward through layers (attention and MLP)
- * 3. Output normalization
- * 4. Compute logits via lm_head projection
- *
- * @param m Pointer to the Model structure containing all weights
- * @param cache Pointer to the KVCache for storing/retrieving key-value pairs across layers
- * @param token_id Input token ID (0 to VOCAB_SIZE-1)
- * @param pos Position of the token in the sequence (0 to MAX_SEQ_LEN-1)
- * @param out_logits Output array to store logits [VOCAB_SIZE]
- */
-void forward_token(Model *m, KVCache *cache, int token_id, int pos, float *out_logits);
+#include <stddef.h>
 
 /**
- * @brief Forward pass through a single layer's MLP (feed-forward) block
- *
- * Performs the MLP transformation for one transformer layer:
- * 1. RMS normalization of input (x_norm = RMSNorm(x) with ffn_norm)
- * 2. Gate and up projections (gate = W_gate * x_norm, up = W_up * x_norm)
- * 3. SwiGLU activation (hidden = SwiGLU(gate, up))
- * 4. Down projection (mlp_out = W_down * hidden)
- * 5. Residual connection (x += mlp_out)
+ * @brief Perform a forward pass for a sequence of tokens
  *
  * @param m Pointer to the Model structure containing all weights
- * @param layer_idx Index of the layer (0 to N_LAYERS-1)
- * @param x Input/output vector of size D_MODEL (modified in-place with residual)
+ * @param cache Pointer to the KVCache
+ * @param tokens Array of input token IDs [seq_len]
+ * @param positions Array of token positions [seq_len]
+ * @param seq_len Number of tokens to process
+ * @param update_kv_cache If 1, append to the global KV cache. If 0, use read-only caching for drafting.
+ * @param attention_mask Optional 2D causal/tree mask [seq_len * seq_len]. If NULL, standard causal mask is used.
+ * @param top_k Number of top tokens to extract
+ * @param out_topk_logits Output array for top-k logits [seq_len * top_k]
+ * @param out_topk_indices Output array for top-k indices [seq_len * top_k]
  */
-void forward_layer_mlp(Model *m, int layer_idx, float *x);
+void forward_sequence(Model *m, KVCache *cache, 
+                      int *tokens, int *positions, int seq_len, 
+                      char update_kv_cache, 
+                      int *attention_mask, 
+                      int top_k, 
+                      float *out_topk_logits, 
+                      int *out_topk_indices);
 
 /**
- * @brief Forward pass through a single layer's attention block
+ * @brief Forward pass through a single layer's MLP (feed-forward) block for a sequence
  *
- * Performs the multi-head grouped-query attention (GQA) for one transformer layer:
- * 1. RMS normalization
- * 2. Q, K, V linear projections
- * 3. Apply RoPE to Q and K for this position
- * 4. Write K, V to cache for this token
- * 5. Multi-head attention (compute scores, softmax, weighted combination)
- * 6. (Sub-steps within 5: compute scores for each position, softmax, weighted combination of V)
- * 7. Output projection (attn_proj = attn_out * W_o)
- * 8. Residual connection (x += attn_proj)
- *
- * @param m Pointer to the Model structure containing all weights
- * @param cache Pointer to the KVCache for storing/retrieving key-value pairs
- * @param layer_idx Index of the layer (0 to N_LAYERS-1)
- * @param pos Current position in the sequence (0 to MAX_SEQ_LEN-1)
- * @param x Input/output vector of size D_MODEL (modified in-place with residual)
+ * @param m Pointer to the Model structure
+ * @param layer_idx Index of the layer
+ * @param x Input/output sequence vector of size [seq_len * D_MODEL] (modified in-place)
+ * @param seq_len Number of tokens in the sequence
  */
-void forward_layer_attn(Model *m, KVCache *cache, int layer_idx, int pos, float *x);
+void forward_layer_mlp(Model *m, int layer_idx, float *x, int seq_len);
+
+/**
+ * @brief Forward pass through a single layer's attention block for a sequence
+ *
+ * @param m Pointer to the Model structure
+ * @param cache Pointer to the KVCache
+ * @param layer_idx Index of the layer
+ * @param positions Array of token positions [seq_len]
+ * @param seq_len Number of tokens in the sequence
+ * @param update_kv_cache If 1, append computed K/V to global cache
+ * @param attention_mask Optional 2D causal/tree mask [seq_len * seq_len]
+ * @param x Input/output sequence vector of size [seq_len * D_MODEL] (modified in-place)
+ */
+void forward_layer_attn(Model *m, KVCache *cache, int layer_idx, 
+                        int *positions, int seq_len, 
+                        char update_kv_cache, 
+                        int *attention_mask, 
+                        float *x);
 
 /**
  * @brief Apply rotary positional embeddings (RoPE) to query and key vectors for a given token position.

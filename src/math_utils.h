@@ -169,3 +169,45 @@ static inline void matvec_bf16(
         out[j] = sum;
     }
 }
+
+/**
+ * @brief Matrix-matrix multiplication with bf16_t matrix, float matrix and float output
+ *
+ * Computes out[t, j] = sum_i x[t, i] * W[j, i] where W is stored in row-major format (shape [out_dim, in_dim]).
+ * x is [seq_len, in_dim], out is [seq_len, out_dim].
+ *
+ * @param out Output matrix of size [seq_len x out_dim]
+ * @param mat Input matrix W of size [out_dim x in_dim] in row-major order (bf16_t)
+ * @param x Input matrix X of size [seq_len x in_dim]
+ * @param seq_len Sequence length (number of rows in X and out)
+ * @param in_dim Input dimension (number of columns in X, rows in W^T)
+ * @param out_dim Output dimension (number of rows in W, columns in out)
+ */
+static inline void matmul_bf16(
+    float *out,
+    const bf16_t *mat,
+    const float *x,
+    size_t seq_len,
+    size_t in_dim,
+    size_t out_dim) {
+    
+    // Parallelize over the total number of output elements
+    size_t total_elements = seq_len * out_dim;
+    
+    #pragma omp parallel for num_threads(MATVEC_THREADS)
+    for (size_t idx = 0; idx < total_elements; ++idx) {
+        size_t t = idx / out_dim;
+        size_t j = idx % out_dim;
+        
+        const float *x_t = x + (t * in_dim);
+        const bf16_t *w_row = mat + (j * in_dim);
+        
+        float sum = 0.0f;
+        for (size_t i = 0; i < in_dim; ++i) {
+            bf16_t w_bf16 = w_row[i];
+            float w = bf16_to_f32(w_bf16);
+            sum += w * x_t[i];
+        }
+        out[idx] = sum;
+    }
+}

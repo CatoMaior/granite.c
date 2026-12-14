@@ -49,7 +49,7 @@ static void make_path(
     char *buf, size_t buf_size,
     const char *base_dir, // base_dir is like "granite-4.0-350m-BF16"
     const char *tensor_name,
-    const char *suffix) // "BF16" o "F32"
+    const char *suffix) // "BF16", "Q8_0", or "F32"
 {
     // build path: "<base_dir>/weights/<tensor_name>_<suffix>.bin"
     int n = snprintf(
@@ -57,7 +57,7 @@ static void make_path(
         "%s/weights/%s_%s.bin",
         base_dir, tensor_name, suffix);
     if (n < 0 || (size_t)n >= buf_size) {
-        fprintf(stderr, "Path troppo lungo per tensor '%s'\n", tensor_name);
+        fprintf(stderr, "Path too long for tensor '%s'\n", tensor_name);
         exit(EXIT_FAILURE);
     }
 }

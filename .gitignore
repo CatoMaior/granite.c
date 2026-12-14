@@ -1,11 +1,12 @@
 build/
+*.o
+*.d
 *.data
 *.gguf
 *.zip
 .venv/
 granite-4.0-350m-BF16/
-granite-4.0-350m-BF16/*
 granite-4.0-350m-Q8_0/
-granite-4.0-350m-Q8_0/*
 output_example.txt
 __pycache__/
+.DS_Store

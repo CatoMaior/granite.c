@@ -4,7 +4,6 @@
 #include "model.h"
 #include <math.h>
 #include <stdlib.h>
-#include <stdlib.h>
 
 /** @brief Global RoPE cache instance */
 RopeCache g_rope_cache;

@@ -82,8 +82,7 @@ def main(gguf_path: Path, weights_dir: Path, index_path: Path) -> None:
 
 
 if __name__ == "__main__":
-    #base_dir = Path("granite-4.0-350m-BF16")
-    base_dir = Path("granite-4.0-350m-Q8_0")
+    base_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("granite-4.0-350m-BF16")
     gguf_path = base_dir / "model.gguf"
     weights_dir = base_dir / "weights"
     index_path = base_dir / "weights_index.json"

@@ -39,7 +39,7 @@ static inline float bf16_to_f32(bf16_t x) {
 /**
  * @brief Convert 32-bit float to BFloat16
  *
- * Converts a 32-bit float to BFloat16 doing round-to-nearest-even.
+ * Converts a 32-bit float to BFloat16 by truncating the lower 16 mantissa bits.
  *
  * @param x 32-bit float value to convert
  * @return Converted BFloat16 value

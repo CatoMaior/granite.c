@@ -1,5 +1,5 @@
 /**
- * @file model_init_rnd.h
+ * @file model_init.h
  * @brief Header file for the model initialization function.
  *
  * This file declares the function used to initialize a Model structure.
@@ -17,9 +17,9 @@
  *
  *   <tensor_name>_<SUFFIX>.bin
  *
- * where <SUFFIX> is either BF16 or F32 depending on the tensor precision.
- * For example: `token_embd.weight_BF16.bin`, `output_norm.weight_F32.bin`,
- * `blk.0.attn_q.weight_BF16.bin`, and so on.
+ * where <SUFFIX> is BF16, Q8_0, or F32 depending on the tensor precision.
+ * For example: `token_embd.weight_BF16.bin`, `token_embd.weight_Q8_0.bin`,
+ * `output_norm.weight_F32.bin`, `blk.0.attn_q.weight_BF16.bin`, and so on.
  *
  * On any I/O error or incomplete read, the function prints an error message
  * to stderr and terminates the program.
@@ -47,8 +47,6 @@ void model_set_meta(Model *m);
  * For testing purposes only.
  *
  * @param m Pointer to the Model structure to be initialized.
- * @return An integer indicating the success or failure of the initialization.
- *         Typically, 0 indicates success, while non-zero values indicate an error.
  */
 void model_init_rnd(Model *m);
 

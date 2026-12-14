@@ -4,9 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char *SPACE_PREFIX = "Ġ";  // U+0120
-static const char *NEWLINE_TOKEN = "Ċ"; // U+010A
-
 // helper to read a line from file and strip newline
 static char *read_line_strip(FILE *f) {
     size_t cap = 256;

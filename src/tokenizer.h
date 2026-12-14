@@ -10,6 +10,9 @@
 #pragma once
 #include <stddef.h>
 
+#define SPACE_PREFIX "Ġ"  // U+0120
+#define NEWLINE_TOKEN "Ċ" // U+010A
+
 typedef struct TrieNode {
     int token_id;
     struct TrieNode *children[256];

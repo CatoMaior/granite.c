@@ -67,8 +67,8 @@ int main(void) {
     // Initialize console streaming state
     StreamState console_state = {0};
 
-    fprintf(stderr, "Token number | Token id | Hex token id | Overall (tok/s) | Last 4 (tok/s)\n");
-    fprintf(stderr, "-------------------------------------------------------------------------\n");
+    fprintf(stderr, "Token number | Token id | Hex token id | Overall (tok/s) | Last 4 (tok/s) | Detokenized token\n");
+    fprintf(stderr, "---------------------------------------------------------------------------------------------\n");
 
     // --- Prefill phase ---
     if (input_length > 0) {
@@ -91,7 +91,7 @@ int main(void) {
         double prefill_tps = input_length / elapsed;
         char prefill_str[32];
         snprintf(prefill_str, sizeof(prefill_str), "PREFILL(%d)", input_length);
-        fprintf(stderr, "%12s | %8s | %12s | %15.2f | %14s\n", prefill_str, "-", "-", prefill_tps, "-");
+        fprintf(stderr, "%12s | %8s | %12s | %15.2f | %14s | %s\n", prefill_str, "-", "-", prefill_tps, "-", "-");
 
         // The model output for the last prompt token is our first generated token
         // Since we only do greedy decoding right now, we take the top-1 (index 0) of the last token
@@ -116,8 +116,24 @@ int main(void) {
         float overall_tps, window_tps;
         timing_record_token(&timing, generated_tokens, &overall_tps, &window_tps);
 
-        fprintf(stderr, "%12d | %8d |      0x%05x | %15.2f | %14.2f\n",
-                generated_tokens, token_id, token_id, overall_tps, window_tps);
+        char token_buf[256];
+        detokenize(&tok, &token_id, 1, token_buf, sizeof(token_buf));
+
+        char display_buf[512];
+        size_t dpos = 0;
+        for (size_t i = 0; token_buf[i] != '\0' && dpos + sizeof(NEWLINE_TOKEN) < sizeof(display_buf); ++i) {
+            if (token_buf[i] == '\n') {
+                for (const char *p = NEWLINE_TOKEN; *p != '\0'; ++p) {
+                    display_buf[dpos++] = *p;
+                }
+            } else {
+                display_buf[dpos++] = token_buf[i];
+            }
+        }
+        display_buf[dpos] = '\0';
+
+        fprintf(stderr, "%12d | %8d |      0x%05x | %15.2f | %14.2f | %s\n",
+                generated_tokens, token_id, token_id, overall_tps, window_tps, display_buf);
 
         // Check for end of text token (100257) and exit loop
         if (token_id == 100257) break;
